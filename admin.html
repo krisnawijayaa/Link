@@ -14,12 +14,14 @@ main{max-width:1213px;margin:auto;padding:20px 16px 60px;position:relative}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:20px 46px;padding:4px 10px 30px}
 h1{margin:0;font-size:40px;font-weight:300;font-style:italic;display:flex;align-items:center;gap:8px}
 #count{font-size:18px;color:var(--mute)}
-.qrbox{display:none;align-items:center;gap:12px;max-width:260px;font-size:11px;color:var(--mute)}
-#qr{background:#fff;padding:6px;border-radius:6px;line-height:0}
+.qrbox{display:none;align-items:center;gap:12px;max-width:300px;font-size:11px;color:var(--mute)}
+#qr{flex:none;border-radius:8px;overflow:hidden;line-height:0}
+#qr svg{display:block}
 .side{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 #theme{position:absolute;right:20px;top:14px;font-size:20px}
 button,.btn{font:inherit;background:none;border:0;color:var(--link);cursor:pointer;padding:2px 4px}
 button:hover,a:hover{text-decoration:underline}
+.empty{color:var(--mute);padding:10px}
 section{background:var(--card);border:1px solid #0006;border-radius:10px;padding:14px 20px 22px 23px;margin-bottom:20px;box-shadow:0 6px 16px #0003}
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:10px}
 h2{margin:0 auto 0 0;font-size:22px;font-weight:400}
@@ -70,14 +72,10 @@ footer button{color:var(--mute)}
 </main>
 <dialog id="dlg"><form method="dialog"><div id="fields"></div><p><button class="fill" value="ok">OK</button> <button value="no" formnovalidate>Batal</button></p></form></dialog>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const ex=t=>({title:t,url:"https://example.com"});
-let data={groups:[
- {name:"Lion Group",links:["Lion Group - Staff Portal","Official Website Indonesia National Single Window","MDaemon Webmail","DATABASE CI BATAM - Google Spreadsheet","Temporary Export - Google Spreadsheet","Request Pengajuan Spare Part For Clearance Out - Google Spreadsheet","MISSING DOC - Google Spreadsheet","NO SURAT & MATERAI 2023 - Google Spreadsheet"].map(ex)},
- {name:"Tesis Krisna",links:["tesis baru.docx - Google Dokumen","Jurnal Krisna - Google Dokumen","PROPOSAL PMTA SHAFA. - Google Dokumen","Microsoft Word - Halaman Identitas Tesis","Microsoft Word - Isi Tesis"].map(ex)}
-]};
+let data={groups:[]};
 const API="https://script.google.com/macros/s/AKfycbwf6gMu3-5iTGLYEzuEKfMUfeysZ_ME6fAmEa5_G9OiPQAEKahwkRpZBMylrQcOU50F/exec";
 let admin=false,dirty=false,cred=null;
 const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}},del:k=>{try{localStorage.removeItem(k)}catch{}}};
@@ -108,7 +106,9 @@ async function editLink(g,i){
 }
 function render(){
   const total=data.groups.reduce((n,g)=>n+g.links.length,0);
-  $("count").textContent="Dibagikan: "+total+" tab";
+  $("count").textContent=loaded?"Dibagikan: "+total+" tab":"";
+  if(!loaded){$("list").replaceChildren();return}
+  if(!data.groups.length){$("list").replaceChildren(el("p",{className:"empty",textContent:failed?"Gagal memuat data.":"Belum ada link."}));return}
   $("list").replaceChildren(...data.groups.map((g,gi)=>{
     const tools=admin?[
       btn("+ Tambah link",()=>editLink(g)),
@@ -141,7 +141,7 @@ $("enter").onclick=async()=>{
     const c={id:$("uid").value.trim(),pw:$("pw").value};
     const j=await call({action:"login",...c});
     if(!j.ok)throw Error(j.error||"Gagal masuk");
-    if(j.data&&j.data.groups)data=j.data;
+    data=j.data&&j.data.groups?j.data:{groups:[]};loaded=true;
     cred=c;admin=true;$("login").hidden=true;$("tools").hidden=false;say("Mode admin aktif. Perubahan tersimpan otomatis.");render();
   }catch(e){say(e.message||"Tidak bisa terhubung ke Apps Script")}
 };
@@ -177,8 +177,27 @@ $("theme").onclick=()=>store.set("kl_theme",document.documentElement.classList.t
 onbeforeunload=e=>{if(dirty)e.preventDefault()};
 
 if(store.get("kl_theme")==="light")document.documentElement.classList.add("light");
-if(window.QRCode)new QRCode($("qr"),{text:location.href,width:56,height:56,correctLevel:QRCode.CorrectLevel.L});
+function drawQR(){
+  if(!window.qrcode)return;
+  const q=qrcode(0,"M");q.addData(location.href.split("#")[0]);q.make();
+  const n=q.getModuleCount(),m=4,z=n+2*m,k=Math.max(3,Math.round(150/z));let d="";
+  for(let y=0;y<n;y++){let x=0;while(x<n){if(!q.isDark(y,x)){x++;continue}const a=x;while(x<n&&q.isDark(y,x))x++;d+="M"+(a+m)+" "+(y+m)+"h"+(x-a)+"v1h-"+(x-a)+"z"}}
+  $("qr").innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+z+' '+z+'" width="'+z*k+'" height="'+z*k+'" shape-rendering="crispEdges" role="img" aria-label="Kode QR halaman ini"><rect width="'+z+'" height="'+z+'" fill="#fff"/><path d="'+d+'" fill="#000"/></svg>';
+}
+drawQR();
+let loaded=false,failed=false;
+if(!API.startsWith("https://"))loaded=true;
+try{const c=JSON.parse(store.get("kl_cache")||"null");if(c&&c.groups){data=c;loaded=true}}catch{}
 render();
+if(API.startsWith("https://")){
+  const pull=()=>fetch(API+"?t="+Date.now()).then(r=>r.json()).then(j=>{
+    if(admin)return;
+    data=j&&j.groups?j:{groups:[]};loaded=true;failed=false;
+    store.set("kl_cache",JSON.stringify(data));render();
+  }).catch(()=>{if(!loaded){loaded=true;failed=true;render()}});
+  pull();
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!admin)pull()});
+}
 </script>
 </body>
 </html>
