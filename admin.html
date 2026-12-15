@@ -57,7 +57,7 @@ footer button{color:var(--mute)}
     <button class="fill" id="enter">Masuk</button>
   </div>
   <div id="tools" hidden>
-    <button class="fill" id="save">Simpan ke GitHub</button>
+    <button class="fill" id="save">Simpan sekarang</button>
     <button id="addGroup">+ Grup baru</button>
     <button id="import">Impor teks</button>
     <button id="backup">Unduh data.json</button>
@@ -85,7 +85,8 @@ const say=t=>$("msg").textContent=t;
 const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
 const btn=(text,fn,label)=>el("button",{type:"button",textContent:text,onclick:fn,title:label||text});
 const safe=u=>{try{const x=new URL(u);return /^(https?|mailto):$/.test(x.protocol)?x.href:null}catch{return null}};
-const change=()=>{dirty=true;say("Ada perubahan yang belum disimpan.");render()};
+let timer=null,saving=false,again=false;
+const change=()=>{dirty=true;render();say("Menyimpan otomatis...");clearTimeout(timer);timer=setTimeout(doSave,1200)};
 const move=(a,i,d)=>{const j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];change()};
 const asText=gs=>gs.map(g=>g.links.map(l=>l.url+" | "+l.title).join("\n")).join("\n\n");
 async function copy(t){try{await navigator.clipboard.writeText(t);alert("Link sudah disalin.")}catch{prompt("Salin manual:",t)}}
@@ -141,19 +142,25 @@ $("enter").onclick=async()=>{
     const j=await call({action:"login",...c});
     if(!j.ok)throw Error(j.error||"Gagal masuk");
     if(j.data&&j.data.groups)data=j.data;
-    cred=c;admin=true;$("login").hidden=true;$("tools").hidden=false;say("Mode admin aktif.");render();
+    cred=c;admin=true;$("login").hidden=true;$("tools").hidden=false;say("Mode admin aktif. Perubahan tersimpan otomatis.");render();
   }catch(e){say(e.message||"Tidak bisa terhubung ke Apps Script")}
 };
 $("pw").onkeydown=e=>{if(e.key==="Enter")$("enter").click()};
-$("save").onclick=async()=>{
-  $("save").disabled=true;say("Menyimpan...");
+async function doSave(){
+  if(!cred)return;
+  if(saving){again=true;return}
+  saving=true;$("save").disabled=true;say("Menyimpan...");
+  let ok=false;
   try{
     const j=await call({action:"save",...cred,data});
     if(!j.ok)throw Error(j.error||"Gagal menyimpan");
-    dirty=false;say("Tersimpan. Langsung tampil di halaman publik.");
-  }catch(e){say(e.message||"Gagal menyimpan")}
-  $("save").disabled=false;
-};
+    ok=true;
+  }catch(e){say((e.message||"Gagal menyimpan")+". Klik Simpan sekarang untuk coba lagi.")}
+  saving=false;$("save").disabled=false;
+  if(again){again=false;return doSave()}
+  if(ok){dirty=false;store.set("kl_cache",JSON.stringify(data));say("Tersimpan otomatis ✓")}
+}
+$("save").onclick=()=>{clearTimeout(timer);doSave()};
 $("addGroup").onclick=async()=>{const v=await ask([{label:"Nama grup"}]);if(v){data.groups.push({name:v[0],links:[]});change()}};
 $("import").onclick=async()=>{
   const v=await ask([{label:"Nama grup"},{label:"Satu per baris: URL | Judul",area:true}]);
@@ -162,7 +169,7 @@ $("import").onclick=async()=>{
   if(!links.length)return alert("Tidak ada URL yang valid.");
   data.groups.push({name:v[0],links});change();
 };
-$("backup").onclick=()=>{const a=el("a",{download:"data.json",href:URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}))});a.click();dirty=false};
+$("backup").onclick=()=>{const a=el("a",{download:"data.json",href:URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}))});a.click()};
 $("logout").onclick=()=>{if(dirty&&!confirm("Perubahan belum disimpan. Tetap keluar?"))return;dirty=false;location.reload()};
 $("copyAll").onclick=()=>copy(asText(data.groups));
 $("about").onclick=()=>alert("Kumpulan link pribadi Krisna. Klik judul untuk membuka.");
