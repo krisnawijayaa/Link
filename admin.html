@@ -51,12 +51,10 @@ footer button{color:var(--mute)}
 
 <div id="bar">
   <div id="login">
-    <b>Masuk admin</b> (butuh token GitHub dengan izin Contents: Read and write)
-    <input id="repo" placeholder="username/nama-repo">
-    <input id="branch" placeholder="branch" value="main">
-    <input id="token" type="password" placeholder="Token GitHub">
-    <label><input type="checkbox" id="remember"> Ingat token di browser ini (jangan di komputer umum)</label><br>
-    <button class="fill" id="enter">Masuk</button> <button id="local">Masuk tanpa token</button>
+    <b>Masuk admin</b>
+    <input id="uid" placeholder="ID" autocomplete="username">
+    <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+    <button class="fill" id="enter">Masuk</button>
   </div>
   <div id="tools" hidden>
     <button class="fill" id="save">Simpan ke GitHub</button>
@@ -80,7 +78,8 @@ let data={groups:[
  {name:"Lion Group",links:["Lion Group - Staff Portal","Official Website Indonesia National Single Window","MDaemon Webmail","DATABASE CI BATAM - Google Spreadsheet","Temporary Export - Google Spreadsheet","Request Pengajuan Spare Part For Clearance Out - Google Spreadsheet","MISSING DOC - Google Spreadsheet","NO SURAT & MATERAI 2023 - Google Spreadsheet"].map(ex)},
  {name:"Tesis Krisna",links:["tesis baru.docx - Google Dokumen","Jurnal Krisna - Google Dokumen","PROPOSAL PMTA SHAFA. - Google Dokumen","Microsoft Word - Halaman Identitas Tesis","Microsoft Word - Isi Tesis"].map(ex)}
 ]};
-let admin=false,sha=null,dirty=false,cfg={};
+const API="PASTE_URL_APPS_SCRIPT_DI_SINI";
+let admin=false,dirty=false,cred=null;
 const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}},del:k=>{try{localStorage.removeItem(k)}catch{}}};
 const say=t=>$("msg").textContent=t;
 const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
@@ -133,38 +132,26 @@ function render(){
   }));
 }
 
-const api=()=>"https://api.github.com/repos/"+cfg.repo+"/contents/data.json";
-const gh=(url,opt={})=>fetch(url,{...opt,cache:"no-store",headers:{Authorization:"Bearer "+cfg.token,Accept:"application/vnd.github+json"}});
-const enc=s=>{let b="";new TextEncoder().encode(s).forEach(c=>b+=String.fromCharCode(c));return btoa(b)};
-const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g,"")),c=>c.charCodeAt(0)));
-
+const call=async b=>(await fetch(API,{method:"POST",body:JSON.stringify(b)})).json();
 $("enter").onclick=async()=>{
-  cfg={repo:$("repo").value.trim(),branch:$("branch").value.trim()||"main",token:$("token").value.trim()};
+  if(!API.startsWith("https://"))return say("Isi dulu alamat Apps Script di konstanta API pada admin.html.");
   say("Memeriksa...");
   try{
-    const r=await gh("https://api.github.com/repos/"+cfg.repo);
-    if(!r.ok)throw Error("Repo atau token salah ("+r.status+")");
-    if(!(await r.json()).permissions?.push)throw Error("Token tidak punya akses tulis ke repo ini");
-    const f=await gh(api()+"?ref="+encodeURIComponent(cfg.branch));
-    if(f.ok){const j=await f.json();sha=j.sha;data=JSON.parse(dec(j.content))}
-    else if(f.status!==404)throw Error("Gagal membaca data ("+f.status+")");
-    admin=true;$("login").hidden=true;$("tools").hidden=false;
-    store.set("kl_repo",cfg.repo);
-    if($("remember").checked)store.set("kl_token",cfg.token);else store.del("kl_token");
-    say("Mode admin aktif.");render();
-  }catch(e){say(e.message)}
+    const c={id:$("uid").value.trim(),pw:$("pw").value};
+    const j=await call({action:"login",...c});
+    if(!j.ok)throw Error(j.error||"Gagal masuk");
+    if(j.data&&j.data.groups)data=j.data;
+    cred=c;admin=true;$("login").hidden=true;$("tools").hidden=false;say("Mode admin aktif.");render();
+  }catch(e){say(e.message||"Tidak bisa terhubung ke Apps Script")}
 };
-$("local").onclick=()=>{
-  admin=true;$("login").hidden=true;$("tools").hidden=false;$("save").hidden=true;
-  say("Mode tanpa token: setelah mengubah, klik Unduh data.json lalu upload ke repo.");render();
-};
+$("pw").onkeydown=e=>{if(e.key==="Enter")$("enter").click()};
 $("save").onclick=async()=>{
   $("save").disabled=true;say("Menyimpan...");
   try{
-    const r=await gh(api(),{method:"PUT",body:JSON.stringify({message:"Update link",branch:cfg.branch,content:enc(JSON.stringify(data,null,2)),...(sha&&{sha})})});
-    if(!r.ok)throw Error(r.status===409?"Data sudah berubah dari tempat lain. Unduh data.json sebagai cadangan, lalu muat ulang.":"Gagal menyimpan ("+r.status+")");
-    sha=(await r.json()).content.sha;dirty=false;say("Tersimpan. Tampil untuk pengunjung sekitar 1–2 menit lagi.");
-  }catch(e){say(e.message)}
+    const j=await call({action:"save",...cred,data});
+    if(!j.ok)throw Error(j.error||"Gagal menyimpan");
+    dirty=false;say("Tersimpan. Langsung tampil di halaman publik.");
+  }catch(e){say(e.message||"Gagal menyimpan")}
   $("save").disabled=false;
 };
 $("addGroup").onclick=async()=>{const v=await ask([{label:"Nama grup"}]);if(v){data.groups.push({name:v[0],links:[]});change()}};
@@ -176,19 +163,15 @@ $("import").onclick=async()=>{
   data.groups.push({name:v[0],links});change();
 };
 $("backup").onclick=()=>{const a=el("a",{download:"data.json",href:URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}))});a.click();dirty=false};
-$("logout").onclick=()=>{if(dirty&&!confirm("Perubahan belum disimpan. Tetap keluar?"))return;dirty=false;store.del("kl_token");location.reload()};
+$("logout").onclick=()=>{if(dirty&&!confirm("Perubahan belum disimpan. Tetap keluar?"))return;dirty=false;location.reload()};
 $("copyAll").onclick=()=>copy(asText(data.groups));
 $("about").onclick=()=>alert("Kumpulan link pribadi Krisna. Klik judul untuk membuka.");
 $("theme").onclick=()=>store.set("kl_theme",document.documentElement.classList.toggle("light")?"light":"dark");
 onbeforeunload=e=>{if(dirty)e.preventDefault()};
 
 if(store.get("kl_theme")==="light")document.documentElement.classList.add("light");
-const host=location.hostname;
-$("repo").value=store.get("kl_repo")||(host.endsWith(".github.io")?host.split(".")[0]+"/"+(location.pathname.split("/")[1].replace(/.*\.html$/,"")||host):"");
-if(store.get("kl_token")){$("token").value=store.get("kl_token");$("remember").checked=true}
 if(window.QRCode)new QRCode($("qr"),{text:location.href,width:56,height:56,correctLevel:QRCode.CorrectLevel.L});
 render();
-fetch("data.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{if(j&&!admin){data=j;render()}}).catch(()=>{});
 </script>
 </body>
 </html>
