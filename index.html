@@ -122,7 +122,8 @@ onbeforeunload=e=>{if(dirty)e.preventDefault()};
 if(store.get("kl_theme")==="light")document.documentElement.classList.add("light");
 if(window.QRCode)new QRCode($("qr"),{text:location.href,width:56,height:56,correctLevel:QRCode.CorrectLevel.L});
 render();
-if(API.startsWith("https://"))fetch(API+"?t="+Date.now()).then(r=>r.json()).then(j=>{if(j&&j.groups){data=j;render()}}).catch(()=>{});
+try{const c=JSON.parse(store.get("kl_cache")||"null");if(c&&c.groups){data=c;render()}}catch{}
+if(API.startsWith("https://"))fetch(API+"?t="+Date.now()).then(r=>r.json()).then(j=>{if(j&&j.groups){data=j;store.set("kl_cache",JSON.stringify(j));render()}}).catch(()=>{});
 </script>
 </body>
 </html>
