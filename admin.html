@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin - Krisna Links</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#38393d;--card:#2b2b2e;--line:#56575c;--text:#e4e4e7;--mute:#8b8c92;--link:#8fb4f5;color-scheme:dark}
+:root.light{--bg:#eef0f3;--card:#fff;--line:#d5d8de;--text:#1f2328;--mute:#666c75;--link:#1a56c4;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1213px;margin:auto;padding:20px 16px 60px;position:relative}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:20px 46px;padding:4px 10px 30px}
+h1{margin:0;font-size:40px;font-weight:300;font-style:italic;display:flex;align-items:center;gap:8px}
+#count{font-size:18px;color:var(--mute)}
+.qrbox{display:none;align-items:center;gap:12px;max-width:260px;font-size:11px;color:var(--mute)}
+#qr{background:#fff;padding:6px;border-radius:6px;line-height:0}
+.side{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+#theme{position:absolute;right:20px;top:14px;font-size:20px}
+button,.btn{font:inherit;background:none;border:0;color:var(--link);cursor:pointer;padding:2px 4px}
+button:hover,a:hover{text-decoration:underline}
+section{background:var(--card);border:1px solid #0006;border-radius:10px;padding:14px 20px 22px 23px;margin-bottom:20px;box-shadow:0 6px 16px #0003}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:10px}
+h2{margin:0 auto 0 0;font-size:22px;font-weight:400}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:10px;min-height:25.5px}
+li img{width:16px;height:16px}
+li a{color:var(--link);text-decoration:none;overflow-wrap:anywhere}
+#bar{display:none;background:var(--card);border:1px dashed var(--link);border-radius:10px;padding:14px;margin-bottom:20px}
+.admin #bar{display:block}
+input,textarea{font:inherit;width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 9px;margin:4px 0}
+input[type=checkbox]{width:auto}
+.fill{background:var(--link);color:var(--card);border-radius:6px;padding:6px 14px}
+#msg{min-height:1.5em;margin:6px 0 0}
+dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;width:min(440px,92vw)}
+dialog::backdrop{background:#0009}
+footer{text-align:center}
+footer button{color:var(--mute)}
+</style>
+</head>
+<body class="admin">
+<main>
+<button id="theme" aria-label="Ganti tema">☾</button>
+<header>
+  <h1><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#5b9cf5" stroke-width="2.4" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>Krisna Links</h1>
+  <span id="count"></span>
+  <div class="qrbox"><div id="qr"></div><span>Scan QR ini pakai kamera HP atau tablet</span></div>
+  <div class="side"><button id="about">ⓘ Tentang halaman ini</button><button id="copyAll">📋 Salin semua link</button><a class="btn" href="index.html">← Lihat halaman publik</a></div>
+</header>
+
+<div id="bar">
+  <div id="login">
+    <b>Masuk admin</b> (butuh token GitHub dengan izin Contents: Read and write)
+    <input id="repo" placeholder="username/nama-repo">
+    <input id="branch" placeholder="branch" value="main">
+    <input id="token" type="password" placeholder="Token GitHub">
+    <label><input type="checkbox" id="remember"> Ingat token di browser ini (jangan di komputer umum)</label><br>
+    <button class="fill" id="enter">Masuk</button> <button id="local">Masuk tanpa token</button>
+  </div>
+  <div id="tools" hidden>
+    <button class="fill" id="save">Simpan ke GitHub</button>
+    <button id="addGroup">+ Grup baru</button>
+    <button id="import">Impor teks</button>
+    <button id="backup">Unduh data.json</button>
+    <button id="logout">Keluar</button>
+  </div>
+  <p id="msg" role="status"></p>
+</div>
+
+<div id="list"></div>
+</main>
+<dialog id="dlg"><form method="dialog"><div id="fields"></div><p><button class="fill" value="ok">OK</button> <button value="no" formnovalidate>Batal</button></p></form></dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const ex=t=>({title:t,url:"https://example.com"});
+let data={groups:[
+ {name:"Lion Group",links:["Lion Group - Staff Portal","Official Website Indonesia National Single Window","MDaemon Webmail","DATABASE CI BATAM - Google Spreadsheet","Temporary Export - Google Spreadsheet","Request Pengajuan Spare Part For Clearance Out - Google Spreadsheet","MISSING DOC - Google Spreadsheet","NO SURAT & MATERAI 2023 - Google Spreadsheet"].map(ex)},
+ {name:"Tesis Krisna",links:["tesis baru.docx - Google Dokumen","Jurnal Krisna - Google Dokumen","PROPOSAL PMTA SHAFA. - Google Dokumen","Microsoft Word - Halaman Identitas Tesis","Microsoft Word - Isi Tesis"].map(ex)}
+]};
+let admin=false,sha=null,dirty=false,cfg={};
+const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}},del:k=>{try{localStorage.removeItem(k)}catch{}}};
+const say=t=>$("msg").textContent=t;
+const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
+const btn=(text,fn,label)=>el("button",{type:"button",textContent:text,onclick:fn,title:label||text});
+const safe=u=>{try{const x=new URL(u);return /^(https?|mailto):$/.test(x.protocol)?x.href:null}catch{return null}};
+const change=()=>{dirty=true;say("Ada perubahan yang belum disimpan.");render()};
+const move=(a,i,d)=>{const j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];change()};
+const asText=gs=>gs.map(g=>g.links.map(l=>l.url+" | "+l.title).join("\n")).join("\n\n");
+async function copy(t){try{await navigator.clipboard.writeText(t);alert("Link sudah disalin.")}catch{prompt("Salin manual:",t)}}
+
+function ask(fields){
+  const inputs=fields.map(f=>el(f.area?"textarea":"input",{value:f.value||"",required:true,rows:8,placeholder:f.label}));
+  $("fields").replaceChildren(...fields.flatMap((f,i)=>[el("label",{textContent:f.label}),inputs[i]]));
+  const d=$("dlg");d.returnValue="";d.showModal();
+  return new Promise(r=>d.onclose=()=>r(d.returnValue==="ok"?inputs.map(i=>i.value.trim()):null));
+}
+async function editLink(g,i){
+  const old=i==null?{}:g.links[i];
+  const v=await ask([{label:"Judul",value:old.title},{label:"URL (https://...)",value:old.url}]);
+  if(!v)return;
+  if(!safe(v[1]))return alert("URL harus diawali https://, http://, atau mailto:");
+  const item={title:v[0],url:v[1]};
+  if(i==null)g.links.push(item);else g.links[i]=item;
+  change();
+}
+function render(){
+  const total=data.groups.reduce((n,g)=>n+g.links.length,0);
+  $("count").textContent="Dibagikan: "+total+" tab";
+  $("list").replaceChildren(...data.groups.map((g,gi)=>{
+    const tools=admin?[
+      btn("+ Tambah link",()=>editLink(g)),
+      btn("Ubah nama",async()=>{const v=await ask([{label:"Nama grup",value:g.name}]);if(v){g.name=v[0];change()}}),
+      btn("↑",()=>move(data.groups,gi,-1),"Naikkan grup"),
+      btn("↓",()=>move(data.groups,gi,1),"Turunkan grup"),
+      btn("Hapus",()=>{if(confirm("Hapus grup "+g.name+"?")){data.groups.splice(gi,1);change()}})
+    ]:[];
+    const items=g.links.map((l,i)=>{
+      const href=safe(l.url);
+      const icon=el("img",{alt:"",src:"https://www.google.com/s2/favicons?sz=32&domain="+encodeURIComponent(href?new URL(href).hostname:"")});
+      const a=el("a",{textContent:l.title,target:"_blank",rel:"noopener noreferrer"});
+      if(href)a.href=href;
+      const edit=admin?[btn("✎",()=>editLink(g,i),"Ubah"),btn("↑",()=>move(g.links,i,-1),"Naik"),btn("↓",()=>move(g.links,i,1),"Turun"),
+        btn("✕ Hapus",()=>{if(confirm("Hapus link ini?")){g.links.splice(i,1);change()}},"Hapus")]:[];
+      return el("li",{},icon,a,...edit);
+    });
+    return el("section",{},el("div",{className:"head"},el("h2",{textContent:g.name}),...tools,
+      btn("📋 Salin link",()=>copy(asText([g]))),
+      btn("↗ Buka",()=>g.links.forEach(l=>{const h=safe(l.url);if(h)window.open(h,"_blank","noopener")}),"Buka semua (izinkan pop-up)")),
+      el("ul",{},...items));
+  }));
+}
+
+const api=()=>"https://api.github.com/repos/"+cfg.repo+"/contents/data.json";
+const gh=(url,opt={})=>fetch(url,{...opt,cache:"no-store",headers:{Authorization:"Bearer "+cfg.token,Accept:"application/vnd.github+json"}});
+const enc=s=>{let b="";new TextEncoder().encode(s).forEach(c=>b+=String.fromCharCode(c));return btoa(b)};
+const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g,"")),c=>c.charCodeAt(0)));
+
+$("enter").onclick=async()=>{
+  cfg={repo:$("repo").value.trim(),branch:$("branch").value.trim()||"main",token:$("token").value.trim()};
+  say("Memeriksa...");
+  try{
+    const r=await gh("https://api.github.com/repos/"+cfg.repo);
+    if(!r.ok)throw Error("Repo atau token salah ("+r.status+")");
+    if(!(await r.json()).permissions?.push)throw Error("Token tidak punya akses tulis ke repo ini");
+    const f=await gh(api()+"?ref="+encodeURIComponent(cfg.branch));
+    if(f.ok){const j=await f.json();sha=j.sha;data=JSON.parse(dec(j.content))}
+    else if(f.status!==404)throw Error("Gagal membaca data ("+f.status+")");
+    admin=true;$("login").hidden=true;$("tools").hidden=false;
+    store.set("kl_repo",cfg.repo);
+    if($("remember").checked)store.set("kl_token",cfg.token);else store.del("kl_token");
+    say("Mode admin aktif.");render();
+  }catch(e){say(e.message)}
+};
+$("local").onclick=()=>{
+  admin=true;$("login").hidden=true;$("tools").hidden=false;$("save").hidden=true;
+  say("Mode tanpa token: setelah mengubah, klik Unduh data.json lalu upload ke repo.");render();
+};
+$("save").onclick=async()=>{
+  $("save").disabled=true;say("Menyimpan...");
+  try{
+    const r=await gh(api(),{method:"PUT",body:JSON.stringify({message:"Update link",branch:cfg.branch,content:enc(JSON.stringify(data,null,2)),...(sha&&{sha})})});
+    if(!r.ok)throw Error(r.status===409?"Data sudah berubah dari tempat lain. Unduh data.json sebagai cadangan, lalu muat ulang.":"Gagal menyimpan ("+r.status+")");
+    sha=(await r.json()).content.sha;dirty=false;say("Tersimpan. Tampil untuk pengunjung sekitar 1–2 menit lagi.");
+  }catch(e){say(e.message)}
+  $("save").disabled=false;
+};
+$("addGroup").onclick=async()=>{const v=await ask([{label:"Nama grup"}]);if(v){data.groups.push({name:v[0],links:[]});change()}};
+$("import").onclick=async()=>{
+  const v=await ask([{label:"Nama grup"},{label:"Satu per baris: URL | Judul",area:true}]);
+  if(!v)return;
+  const links=v[1].split("\n").map(s=>s.split("|")).map(([u,...t])=>({url:u.trim(),title:t.join("|").trim()||u.trim()})).filter(l=>safe(l.url));
+  if(!links.length)return alert("Tidak ada URL yang valid.");
+  data.groups.push({name:v[0],links});change();
+};
+$("backup").onclick=()=>{const a=el("a",{download:"data.json",href:URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}))});a.click();dirty=false};
+$("logout").onclick=()=>{if(dirty&&!confirm("Perubahan belum disimpan. Tetap keluar?"))return;dirty=false;store.del("kl_token");location.reload()};
+$("copyAll").onclick=()=>copy(asText(data.groups));
+$("about").onclick=()=>alert("Kumpulan link pribadi Krisna. Klik judul untuk membuka.");
+$("theme").onclick=()=>store.set("kl_theme",document.documentElement.classList.toggle("light")?"light":"dark");
+onbeforeunload=e=>{if(dirty)e.preventDefault()};
+
+if(store.get("kl_theme")==="light")document.documentElement.classList.add("light");
+const host=location.hostname;
+$("repo").value=store.get("kl_repo")||(host.endsWith(".github.io")?host.split(".")[0]+"/"+(location.pathname.split("/")[1].replace(/.*\.html$/,"")||host):"");
+if(store.get("kl_token")){$("token").value=store.get("kl_token");$("remember").checked=true}
+if(window.QRCode)new QRCode($("qr"),{text:location.href,width:56,height:56,correctLevel:QRCode.CorrectLevel.L});
+render();
+fetch("data.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{if(j&&!admin){data=j;render()}}).catch(()=>{});
+</script>
+</body>
+</html>
