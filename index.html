@@ -60,7 +60,7 @@ let data={groups:[
  {name:"Lion Group",links:["Lion Group - Staff Portal","Official Website Indonesia National Single Window","MDaemon Webmail","DATABASE CI BATAM - Google Spreadsheet","Temporary Export - Google Spreadsheet","Request Pengajuan Spare Part For Clearance Out - Google Spreadsheet","MISSING DOC - Google Spreadsheet","NO SURAT & MATERAI 2023 - Google Spreadsheet"].map(ex)},
  {name:"Tesis Krisna",links:["tesis baru.docx - Google Dokumen","Jurnal Krisna - Google Dokumen","PROPOSAL PMTA SHAFA. - Google Dokumen","Microsoft Word - Halaman Identitas Tesis","Microsoft Word - Isi Tesis"].map(ex)}
 ]};
-const API="PASTE_URL_APPS_SCRIPT_DI_SINI";
+const API="https://script.google.com/macros/s/AKfycbwf6gMu3-5iTGLYEzuEKfMUfeysZ_ME6fAmEa5_G9OiPQAEKahwkRpZBMylrQcOU50F/exec";
 let admin=false,sha=null,dirty=false,cfg={};
 const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}},del:k=>{try{localStorage.removeItem(k)}catch{}}};
 const say=t=>$("msg").textContent=t;
